@@ -641,10 +641,10 @@
       'BEGIN:VEVENT',
       'UID:rajesh-suneela-wedding-20261215@invitation',
       'DTSTAMP:20261201T000000Z',
-      'DTSTART;TZID=Asia/Kolkata:20261215T155400',
+      'DTSTART;TZID=Asia/Kolkata:20261215T035400',
       'DTEND;TZID=Asia/Kolkata:20261215T230000',
       `SUMMARY:Wedding of ${groom} & ${bride}`,
-      `DESCRIPTION:Muhurtham: ${cfg.muhurtham || '3:54 PM'}. Wedding Ceremony: ${cfg.ceremony || '7:00 PM onwards'}. GPS Directions: ${mapUrl}`,
+      `DESCRIPTION:Muhurtham: ${cfg.muhurtham || '3:54 AM'}. Wedding Ceremony: ${cfg.ceremony || '7:00 PM onwards'}. GPS Directions: ${mapUrl}`,
       mapUrl ? `LOCATION:${mapUrl}` : '',
       'END:VEVENT',
       'END:VCALENDAR',
@@ -847,7 +847,7 @@
     const bride = cfg.bride || 'Suneela';
     const msg =
       `With love and blessings, we joyfully invite you to celebrate the wedding of ${groom} & ${bride} on Tuesday, 15 December 2026.\n\n` +
-      `Muhurtham: ${cfg.muhurtham || '3:54 PM'}\n` +
+      `Muhurtham: ${cfg.muhurtham || '3:54 AM'}\n` +
       `Wedding Ceremony: ${cfg.ceremony || '7:00 PM onwards'}\n` +
       (mapUrl ? `Venue GPS Location: ${mapUrl}\n` : '') +
       `\nOpen Invitation: ${window.location.href}`;
