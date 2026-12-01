@@ -2,6 +2,18 @@
    Rajesh & Suneela — Mobile-First Royal Maroon & Antique Gold Invitation
    ========================================================================== */
 
+/* Optional local Priestacy font drop-in (assets/fonts/Priestacy.otf or .ttf); falls back seamlessly to Great Vibes */
+@font-face {
+  font-family: 'Priestacy';
+  src:
+    url('assets/fonts/Priestacy.woff2') format('woff2'),
+    url('assets/fonts/Priestacy.otf') format('opentype'),
+    url('assets/fonts/Priestacy.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --shell-max: 430px;
   --silk: #faf4e8;
@@ -19,6 +31,7 @@
   --muted: #6c4f54;
   --display: 'Cinzel', Georgia, serif;
   --serif: 'Cormorant Garamond', Georgia, serif;
+  --script: 'Priestacy', 'Great Vibes', cursive;
   --sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --ease-luxury: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-curtain: cubic-bezier(0.76, 0, 0.24, 1);
@@ -293,10 +306,11 @@ textarea:focus-visible {
   display: flex;
   flex-direction: column;
   align-items: center;
-  font-family: var(--serif);
-  font-size: clamp(2.35rem, 10vw, 3.1rem);
-  font-weight: 600;
-  line-height: 0.94;
+  font-family: var(--script);
+  font-size: clamp(2.85rem, 12vw, 3.6rem);
+  font-weight: 400;
+  line-height: 1.08;
+  padding: 2px 14px;
   background: linear-gradient(180deg, #fff8e6 0%, #efd48c 58%, #c6963a 100%);
   -webkit-background-clip: text;
   background-clip: text;
@@ -304,10 +318,11 @@ textarea:focus-visible {
 }
 
 .intro-names em {
-  font-size: 0.46em;
+  font-family: var(--serif);
+  font-size: 0.42em;
   font-style: italic;
   -webkit-text-fill-color: var(--gold-bright);
-  margin: 3px 0;
+  margin: 0;
 }
 
 .intro-date {
@@ -809,11 +824,12 @@ textarea:focus-visible {
 }
 
 .couple-title {
-  margin: 8px 0 14px;
-  font-family: var(--serif);
-  font-size: clamp(2.65rem, 11vw, 3.25rem);
-  font-weight: 600;
-  line-height: 0.94;
+  margin: 10px 0 14px;
+  font-family: var(--script);
+  font-size: clamp(3.2rem, 13.5vw, 3.95rem);
+  font-weight: 400;
+  line-height: 1.05;
+  padding: 0 12px;
   color: var(--maroon);
   display: flex;
   flex-direction: column;
@@ -821,11 +837,12 @@ textarea:focus-visible {
 }
 
 .couple-title .ampersand {
+  font-family: var(--serif);
   font-style: italic;
   font-weight: 400;
-  font-size: 0.5em;
+  font-size: 0.42em;
   color: var(--gold-deep);
-  margin: 2px 0;
+  margin: 0 0 2px;
 }
 
 .date-ribbon {
@@ -997,12 +1014,12 @@ textarea:focus-visible {
 }
 
 .person-card h3 {
-  margin: 3px 0 0;
-  font-family: var(--serif);
-  font-size: 1.55rem;
-  font-weight: 600;
+  margin: 4px 0 0;
+  font-family: var(--script);
+  font-size: 2.05rem;
+  font-weight: 400;
   color: var(--maroon);
-  line-height: 1.1;
+  line-height: 1.18;
 }
 
 .couple-heart {
@@ -1590,10 +1607,11 @@ textarea:focus-visible {
 
 .site-footer h2 {
   margin: 0 0 6px;
-  font-family: var(--serif);
-  font-style: italic;
-  font-weight: 500;
-  font-size: 1.95rem;
+  font-family: var(--script);
+  font-style: normal;
+  font-weight: 400;
+  font-size: 2.25rem;
+  line-height: 1.22;
   color: var(--silk-light);
 }
 
