@@ -5,25 +5,25 @@
   const $ = (id) => document.getElementById(id);
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const mapUrl =
-    cfg.venueMapUrl ||
-    (cfg.venueAddress
-      ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(cfg.venueAddress)
+  const nikahMapUrl =
+    cfg.nikahMapUrl ||
+    (cfg.nikahVenueAddress
+      ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(cfg.nikahVenueAddress)
       : '');
 
   /* ------------------------------------------------------------------------
-     Hydrate Config Values & Live GPS Link
+     Hydrate Config Values & Venue Maps
      ------------------------------------------------------------------------ */
   if (cfg.groom) $('groomName')?.replaceChildren(document.createTextNode(cfg.groom));
   if (cfg.bride) $('brideName')?.replaceChildren(document.createTextNode(cfg.bride));
-  if (cfg.muhurtham) $('muhurthamTime')?.replaceChildren(document.createTextNode(cfg.muhurtham));
-  if (cfg.ceremony) $('ceremonyTime')?.replaceChildren(document.createTextNode(cfg.ceremony));
-  if (cfg.venueName) $('venueName')?.replaceChildren(document.createTextNode(cfg.venueName));
-  if (cfg.venueAddress) $('venueAddressDisplay')?.replaceChildren(document.createTextNode(cfg.venueAddress));
+  if (cfg.nikahTime) $('nikahTime')?.replaceChildren(document.createTextNode(cfg.nikahTime));
+  if (cfg.nikahDateLabel) $('nikahDateLabel')?.replaceChildren(document.createTextNode(cfg.nikahDateLabel));
+  if (cfg.nikahVenueName) $('nikahVenueName')?.replaceChildren(document.createTextNode(cfg.nikahVenueName));
+  if (cfg.nikahVenueAddress) $('nikahVenueAddress')?.replaceChildren(document.createTextNode(cfg.nikahVenueAddress));
 
-  if (mapUrl) {
-    $('mapsButton')?.setAttribute('href', mapUrl);
-    $('gpsBannerLink')?.setAttribute('href', mapUrl);
+  if (nikahMapUrl) {
+    $('nikahMapBanner')?.setAttribute('href', nikahMapUrl);
+    $('nikahMapButton')?.setAttribute('href', nikahMapUrl);
   }
 
   /* ------------------------------------------------------------------------
@@ -55,21 +55,36 @@
         document.execCommand('copy');
         showToast(successMsg);
       } catch {
-        showToast('Could not copy automatically — please copy from address bar.');
+        showToast('Could not copy automatically — please copy manually.');
       }
       ta.remove();
     }
   }
 
   /* ------------------------------------------------------------------------
-     Wedding Audio Control (Auto-plays cleanly on Envelope Open tap)
+     Wedding Audio Control (Starts on Envelope Open & Repeats in Seamless Loop)
      ------------------------------------------------------------------------ */
   const audio = $('weddingMusic');
   const musicBtn = $('musicToggle');
   const musicLabel = $('musicLabel');
 
   if (audio) {
-    audio.src = cfg.musicFile || 'assets/wedding-song.mp3';
+    const desiredSrc = cfg.musicFile || 'assets/wedding-song.wav';
+    if (audio.getAttribute('src') !== desiredSrc) {
+      audio.src = desiredSrc;
+    }
+    audio.loop = true;
+    audio.preload = 'auto';
+
+    // Seamless loop fallback for mobile WebViews
+    audio.addEventListener('ended', () => {
+      audio.currentTime = 0;
+      audio.play().catch(() => {});
+    });
+    audio.addEventListener('play', () => syncMusicUI(true));
+    audio.addEventListener('pause', () => {
+      if (!audio.ended) syncMusicUI(false);
+    });
   }
 
   function syncMusicUI(isPlaying) {
@@ -83,6 +98,7 @@
   async function startWeddingMusic() {
     if (!audio) return;
     try {
+      audio.loop = true;
       await audio.play();
       syncMusicUI(true);
     } catch {
@@ -102,18 +118,24 @@
       }
     } catch {
       syncMusicUI(false);
-      showToast('Tap Play again to enable wedding audio.');
+      showToast('Tap Music again to enable wedding audio.');
     }
   });
 
   /* ------------------------------------------------------------------------
-     One-Time Realistic Rose Petal Shower (Canvas)
+     Celebratory Mini Crescent Moons & Twinkling Stars Shower (Canvas)
      ------------------------------------------------------------------------ */
   let petalShowerPlayed = false;
+  let celestialShowerRaf = null;
 
-  function triggerRosePetalShower(countOverride) {
+  function triggerPetalShower(countOverride) {
     const petalCanvas = $('rosePetals');
     if (!petalCanvas || prefersReducedMotion) return;
+
+    if (celestialShowerRaf) {
+      cancelAnimationFrame(celestialShowerRaf);
+      celestialShowerRaf = null;
+    }
 
     const ctx = petalCanvas.getContext('2d');
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -126,63 +148,104 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     petalCanvas.classList.remove('done');
 
+    // Champagne gold, antique gold & soft ivory moonlight tones
     const palette = [
-      { main: '#b81d38', edge: '#e04f67' },
-      { main: '#96122a', edge: '#c93852' },
-      { main: '#d43d58', edge: '#f598a8' },
-      { main: '#7a0e23', edge: '#b52a45' },
-      { main: '#e26a7e', edge: '#fbd1d8' },
+      { hi: '#fffbe2', mid: '#f7d568', lo: '#c48d24', glow: 'rgba(255, 224, 128, 0.55)' },
+      { hi: '#fffef4', mid: '#f0d794', lo: '#b58628', glow: 'rgba(240, 215, 148, 0.48)' },
+      { hi: '#ffffff', mid: '#f7eed2', lo: '#cbb57d', glow: 'rgba(255, 248, 220, 0.45)' },
+      { hi: '#fff4c4', mid: '#e5b84b', lo: '#966b18', glow: 'rgba(235, 184, 72, 0.5)' },
     ];
 
+    const kinds = ['star', 'star', 'moon', 'star', 'sparkle', 'moon'];
     const total = countOverride || 48;
-    const petals = Array.from({ length: total }, (_, i) => {
+
+    const particles = Array.from({ length: total }, (_, i) => {
       const col = palette[i % palette.length];
+      const kind = kinds[i % kinds.length];
+      const baseSize = kind === 'moon' ? 6.2 + Math.random() * 3.8 : kind === 'star' ? 4.8 + Math.random() * 3.6 : 4 + Math.random() * 2.8;
       return {
+        kind,
         x: Math.random() * w,
-        y: -24 - Math.random() * (h * 0.72),
-        size: 8 + Math.random() * 10,
-        vy: 1.55 + Math.random() * 1.9,
-        vx: (Math.random() - 0.5) * 0.9,
-        swayAmp: 0.7 + Math.random() * 1.3,
-        swayFreq: 0.018 + Math.random() * 0.02,
+        y: -20 - Math.random() * (h * 0.72),
+        size: baseSize,
+        vy: 1.25 + Math.random() * 1.55,
+        vx: (Math.random() - 0.5) * 0.65,
+        swayAmp: 0.55 + Math.random() * 1.05,
+        swayFreq: 0.016 + Math.random() * 0.02,
         rot: Math.random() * Math.PI * 2,
-        rotSpeed: (Math.random() - 0.5) * 0.05,
-        tumble: Math.random() * Math.PI * 2,
-        tumbleSpeed: 0.03 + Math.random() * 0.045,
-        opacity: 0.82 + Math.random() * 0.18,
+        rotSpeed: (Math.random() - 0.5) * 0.036,
+        phase: Math.random() * Math.PI * 2,
+        twinkleSpeed: 0.045 + Math.random() * 0.04,
+        opacity: 0.84 + Math.random() * 0.16,
         col,
       };
     });
 
-    function drawPetalShape(p) {
+    function drawMiniStar(s, grad) {
+      const spikes = 5;
+      const inner = s * 0.44;
+      ctx.beginPath();
+      for (let i = 0; i < spikes * 2; i++) {
+        const r = i % 2 === 0 ? s : inner;
+        const a = (i * Math.PI) / spikes - Math.PI / 2;
+        const px = Math.cos(a) * r;
+        const py = Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+    }
+
+    function drawMiniSparkle(s, grad) {
+      const inner = s * 0.24;
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const r = i % 2 === 0 ? s : inner;
+        const a = (i * Math.PI) / 4;
+        const px = Math.cos(a) * r;
+        const py = Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+    }
+
+    function drawMiniCrescent(s, grad) {
+      ctx.beginPath();
+      ctx.arc(0, 0, s, 0.35 * Math.PI, 1.65 * Math.PI, false);
+      ctx.arc(s * 0.42, 0, s * 0.78, 1.52 * Math.PI, 0.48 * Math.PI, true);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+    }
+
+    function drawCelestialPiece(p) {
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.rotate(p.rot);
-      const flutter = Math.max(0.24, Math.abs(Math.cos(p.tumble)));
-      ctx.scale(1, flutter);
-      ctx.globalAlpha = p.opacity;
+      const twinkle = 0.84 + 0.2 * Math.sin(p.phase);
+      ctx.scale(twinkle, twinkle);
+      ctx.globalAlpha = p.opacity * (0.76 + 0.24 * Math.sin(p.phase));
+      ctx.shadowColor = p.col.glow;
+      ctx.shadowBlur = 6;
 
       const s = p.size;
       const grad = ctx.createLinearGradient(-s, -s, s, s);
-      grad.addColorStop(0, p.col.edge);
-      grad.addColorStop(0.55, p.col.main);
-      grad.addColorStop(1, '#4a0714');
+      grad.addColorStop(0, p.col.hi);
+      grad.addColorStop(0.55, p.col.mid);
+      grad.addColorStop(1, p.col.lo);
 
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.moveTo(0, -s * 0.85);
-      ctx.bezierCurveTo(s * 0.95, -s * 0.75, s * 1.05, s * 0.45, 0, s * 0.95);
-      ctx.bezierCurveTo(-s * 0.95, s * 0.45, -s * 0.88, -s * 0.7, 0, -s * 0.85);
-      ctx.closePath();
-      ctx.fill();
-
-      // Subtle petal highlight vein
-      ctx.strokeStyle = 'rgba(255, 224, 230, 0.25)';
-      ctx.lineWidth = 0.7;
-      ctx.beginPath();
-      ctx.moveTo(0, -s * 0.5);
-      ctx.quadraticCurveTo(s * 0.12, 0, 0, s * 0.65);
-      ctx.stroke();
+      if (p.kind === 'moon') {
+        drawMiniCrescent(s, grad);
+      } else if (p.kind === 'sparkle') {
+        drawMiniSparkle(s, grad);
+      } else {
+        drawMiniStar(s, grad);
+      }
       ctx.restore();
     }
 
@@ -192,39 +255,46 @@
       frame += 1;
       let active = 0;
 
-      for (const p of petals) {
+      for (const p of particles) {
         p.y += p.vy;
-        p.x += p.vx + Math.sin(frame * p.swayFreq + p.tumble) * p.swayAmp;
+        p.x += p.vx + Math.sin(frame * p.swayFreq + p.phase) * p.swayAmp;
         p.rot += p.rotSpeed;
-        p.tumble += p.tumbleSpeed;
+        p.phase += p.twinkleSpeed;
 
         if (p.y > h * 0.82) {
           p.opacity = Math.max(0, p.opacity - 0.02);
         }
 
-        if (p.y < h + 30 && p.opacity > 0.01) {
+        if (p.y < h + 24 && p.opacity > 0.01) {
           active += 1;
-          drawPetalShape(p);
+          drawCelestialPiece(p);
         }
       }
 
       if (active > 0) {
-        requestAnimationFrame(step);
+        celestialShowerRaf = requestAnimationFrame(step);
       } else {
         ctx.clearRect(0, 0, w, h);
         petalCanvas.classList.add('done');
+        celestialShowerRaf = null;
       }
     }
 
-    requestAnimationFrame(step);
+    celestialShowerRaf = requestAnimationFrame(step);
   }
 
   /* ------------------------------------------------------------------------
-     Ornate Palace Arch Curtain Reveal
+     3-Act Opening: Light Burst + 4-Flap Envelope -> Full-Screen Hanging Moon
+     & Stars Interlude -> Delayed Home Page Reveal
      ------------------------------------------------------------------------ */
   const intro = $('intro');
   const openBtn = $('openCurtainBtn');
+  const envelopeStage = $('envelopeStage');
+  const celestialStage = $('celestialStage');
+  const skipCelestialBtn = $('skipCelestialBtn');
   let isOpened = false;
+  let celestialFinished = false;
+  let celestialExitTimer = null;
 
   function revealInViewport() {
     const vh = window.innerHeight || 800;
@@ -236,31 +306,84 @@
     });
   }
 
+  function finishCelestialAndShowHome() {
+    if (celestialFinished) return;
+    celestialFinished = true;
+    clearTimeout(celestialExitTimer);
+
+    if (celestialStage) {
+      celestialStage.classList.add('exiting');
+      celestialStage.setAttribute('aria-hidden', 'true');
+    }
+    document.body.classList.remove('locked');
+    revealInViewport();
+
+    // Gentle celebratory shower as Home Page greets the guest
+    triggerPetalShower(28);
+
+    setTimeout(() => {
+      celestialStage?.classList.add('done');
+      revealInViewport();
+    }, prefersReducedMotion ? 20 : 880);
+  }
+
   function openInvitation() {
     if (isOpened || !intro) return;
     isOpened = true;
 
-    // Start wedding song directly inside the tap gesture
     startWeddingMusic();
-
-    intro.classList.add('opening');
-    document.body.classList.remove('locked');
     window.scrollTo({ top: 0, behavior: 'auto' });
 
-    // One-time celebratory rose petal shower as curtains part
-    if (!petalShowerPlayed) {
-      petalShowerPlayed = true;
-      setTimeout(() => triggerRosePetalShower(48), 180);
+    if (prefersReducedMotion) {
+      intro.classList.add('opened');
+      celestialStage?.classList.add('done');
+      document.body.classList.remove('locked');
+      revealInViewport();
+      return;
     }
 
-    setTimeout(revealInViewport, prefersReducedMotion ? 10 : 240);
+    // Act 1 (0ms): Golden light burst flares & 3D Nikah medallion unlocks
+    intro.classList.add('opening');
+
+    // Stage the starry celestial sky right behind the envelope before flaps part
+    if (celestialStage) {
+      celestialStage.classList.add('active');
+      celestialStage.setAttribute('aria-hidden', 'false');
+    }
+
+    // Act 1b (200ms): Unfold all 4 embossed flaps in 3D as golden sunburst flares
+    setTimeout(() => {
+      intro.classList.add('unfolding');
+      if (!petalShowerPlayed) {
+        petalShowerPlayed = true;
+        triggerPetalShower(46);
+      }
+    }, 200);
+
+    // Act 2 (380ms): Drop in the hanging gold ropes, sculpted crescent moon & twinkling stars across full screen
+    setTimeout(() => {
+      celestialStage?.classList.add('drop-in');
+    }, 380);
+
+    // Clear the opened envelope layer cleanly while the full-screen moon & stars cherish on screen
+    setTimeout(() => {
+      intro.classList.add('exiting');
+    }, 1020);
+
     setTimeout(() => {
       intro.classList.add('opened');
-      revealInViewport();
-    }, prefersReducedMotion ? 20 : 1200);
+    }, 1520);
+
+    // Act 3 (4300ms): Delay Home Page until guests cherish the glowing hanging moon & stars, then reveal smoothly
+    celestialExitTimer = setTimeout(finishCelestialAndShowHome, 4300);
   }
 
-  openBtn?.addEventListener('click', openInvitation);
+  openBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    openInvitation();
+  });
+  envelopeStage?.addEventListener('click', openInvitation);
+  skipCelestialBtn?.addEventListener('click', finishCelestialAndShowHome);
 
   /* ------------------------------------------------------------------------
      Interactive Antique-Gold Foil Scratch Card Date Reveal
@@ -281,26 +404,24 @@
 
     function paintGoldFoil() {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const w = scratchBox.clientWidth || 300;
-      const h = scratchBox.clientHeight || 104;
+      const w = scratchBox.clientWidth || 306;
+      const h = scratchBox.clientHeight || 108;
 
       scratchCanvas.width = Math.floor(w * dpr);
       scratchCanvas.height = Math.floor(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      // Rich brushed metallic antique-gold gradient
       const foilGrad = ctx.createLinearGradient(0, 0, w, h);
-      foilGrad.addColorStop(0, '#f3d991');
-      foilGrad.addColorStop(0.28, '#c9983a');
-      foilGrad.addColorStop(0.54, '#f7e4ab');
-      foilGrad.addColorStop(0.78, '#b5842a');
-      foilGrad.addColorStop(1, '#e6c675');
+      foilGrad.addColorStop(0, '#f5de9a');
+      foilGrad.addColorStop(0.28, '#c69a3f');
+      foilGrad.addColorStop(0.54, '#f9e7b4');
+      foilGrad.addColorStop(0.78, '#b0842c');
+      foilGrad.addColorStop(1, '#e8ca7b');
       ctx.globalCompositeOperation = 'source-over';
       ctx.fillStyle = foilGrad;
       ctx.fillRect(0, 0, w, h);
 
-      // Subtle diagonal shimmer grain lines
-      ctx.strokeStyle = 'rgba(255, 250, 232, 0.18)';
+      ctx.strokeStyle = 'rgba(255, 250, 232, 0.2)';
       ctx.lineWidth = 1;
       for (let x = -h; x < w + h; x += 9) {
         ctx.beginPath();
@@ -309,32 +430,30 @@
         ctx.stroke();
       }
 
-      // Inner antique filigree border
-      ctx.strokeStyle = 'rgba(72, 24, 14, 0.35)';
+      ctx.strokeStyle = 'rgba(6, 41, 30, 0.36)';
       ctx.lineWidth = 1.2;
       ctx.strokeRect(8, 8, w - 16, h - 16);
 
-      // Foil prompt text
-      ctx.fillStyle = '#470b17';
+      ctx.fillStyle = '#06291e';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.font = '600 11px Cinzel, Georgia, serif';
-      ctx.fillText('✦  SCRATCH TO REVEAL  ✦', w / 2, h / 2 - 10);
+      ctx.fillText('☽  SCRATCH TO REVEAL  ☾', w / 2, h / 2 - 10);
       ctx.font = 'italic 600 17px "Cormorant Garamond", Georgia, serif';
-      ctx.fillText('Our Wedding Date', w / 2, h / 2 + 12);
+      ctx.fillText('Our Nikah Date', w / 2, h / 2 + 12);
     }
 
     function completeReveal() {
       if (isRevealed) return;
       isRevealed = true;
       scratchBox.classList.add('revealed');
-      if (topbarDate) topbarDate.textContent = '15 Dec 2026';
+      if (topbarDate) topbarDate.textContent = '13 Dec 2026';
       if (scratchHelper) {
         scratchHelper.classList.add('done');
-        scratchHelper.innerHTML = '<span>✦ Save the Date — Tuesday, 15 December 2026 ✦</span>';
+        scratchHelper.innerHTML = '<span>☽ Insha Allah Nikah · Sunday, 13 December 2026 ☾</span>';
       }
-      showToast('15 December 2026 — Save the Date!');
-      triggerRosePetalShower(22);
+      showToast('13 December 2026 — Save the Nikah Date!');
+      triggerPetalShower(24);
     }
 
     function getPos(e) {
@@ -352,7 +471,6 @@
       const pixels = ctx.getImageData(0, 0, width, height).data;
       let cleared = 0;
       let sampled = 0;
-      // Sample every 16th pixel for instant 60fps performance
       for (let i = 3; i < pixels.length; i += 64) {
         sampled += 1;
         if (pixels[i] < 128) cleared += 1;
@@ -470,10 +588,10 @@
         if (p.x < -10) p.x = width + 10;
         if (p.x > width + 10) p.x = -10;
 
-        const alpha = 0.12 + 0.28 * (0.5 + 0.5 * Math.sin(p.phase));
+        const alpha = 0.14 + 0.3 * (0.5 + 0.5 * Math.sin(p.phase));
         const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 2.4);
-        grad.addColorStop(0, `rgba(246, 223, 158, ${alpha})`);
-        grad.addColorStop(1, 'rgba(198, 150, 58, 0)');
+        grad.addColorStop(0, `rgba(247, 227, 166, ${alpha})`);
+        grad.addColorStop(1, 'rgba(198, 154, 63, 0)');
         ctx.fillStyle = grad;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r * 2.4, 0, Math.PI * 2);
@@ -543,14 +661,12 @@
       siteHeader.classList.toggle('scrolled', scrollTop > 16);
     }
 
-    // Subtle silky parallax on Hero arched portrait
     if (heroPortrait && !prefersReducedMotion && scrollTop < 520) {
-      const shift = Math.min(24, scrollTop * 0.06);
+      const shift = Math.min(22, scrollTop * 0.055);
       const scale = Math.max(0.95, 1 - scrollTop * 0.00012);
       heroPortrait.style.transform = `translate3d(0, ${shift.toFixed(1)}px, 0) scale(${scale.toFixed(4)})`;
     }
 
-    // Bottom nav active section tracking
     const probeY = scrollTop + window.innerHeight * 0.35;
     let currentId = navTargets[0]?.id || 'top';
     for (const target of navTargets) {
@@ -582,10 +698,10 @@
   updateScrollUI();
 
   /* ------------------------------------------------------------------------
-     Live Countdown Timer
+     Live Countdown Timer to Nikah (Sunday, 13 December 2026 · 12:30 PM IST)
      ------------------------------------------------------------------------ */
-  const targetDateStr = cfg.date || '2026-12-15';
-  const targetTime = new Date(`${targetDateStr}T00:00:00+05:30`).getTime();
+  const targetISO = cfg.nikahDateTimeISO || '2026-12-13T12:30:00+05:30';
+  const targetTime = new Date(targetISO).getTime();
   const prevValues = {};
 
   function updateCountdown() {
@@ -593,7 +709,7 @@
     if (diff <= 0) {
       const host = $('countdown');
       if (host) {
-        host.innerHTML = '<p class="countdown-live-msg">The auspicious wedding day is here!</p>';
+        host.innerHTML = '<p class="countdown-live-msg">Nikah Mubarak! The blessed celebration is here.</p>';
       }
       return;
     }
@@ -623,29 +739,21 @@
   setInterval(updateCountdown, 1000);
 
   /* ------------------------------------------------------------------------
-     GPS Copy & Calendar (.ics) Download
+     Dual Venue Address Copy & Calendar (.ics) Downloads
      ------------------------------------------------------------------------ */
-  $('copyMapButton')?.addEventListener('click', () => {
-    if (mapUrl) {
-      copyText(mapUrl, 'Google Maps GPS link copied!');
-    }
-  });
-
-  $('calendarButton')?.addEventListener('click', () => {
-    const groom = cfg.groom || 'Rajesh';
-    const bride = cfg.bride || 'Suneela';
+  function downloadICS({ uid, start, end, summary, description, location, filename }) {
     const icsLines = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
-      'PRODID:-//Rajesh and Suneela//Wedding Invitation//EN',
+      'PRODID:-//Mohammad Jaffer Sadiq and Shaik Shameema//Nikah Invitation//EN',
       'BEGIN:VEVENT',
-      'UID:rajesh-suneela-wedding-20261215@invitation',
+      `UID:${uid}`,
       'DTSTAMP:20261201T000000Z',
-      'DTSTART;TZID=Asia/Kolkata:20261215T035400',
-      'DTEND;TZID=Asia/Kolkata:20261215T230000',
-      `SUMMARY:Wedding of ${groom} & ${bride}`,
-      `DESCRIPTION:Muhurtham: ${cfg.muhurtham || '3:54 AM'}. Wedding Ceremony: ${cfg.ceremony || '7:00 PM onwards'}. GPS Directions: ${mapUrl}`,
-      mapUrl ? `LOCATION:${mapUrl}` : '',
+      `DTSTART;TZID=Asia/Kolkata:${start}`,
+      `DTEND;TZID=Asia/Kolkata:${end}`,
+      `SUMMARY:${summary}`,
+      `DESCRIPTION:${description}`,
+      location ? `LOCATION:${location}` : '',
       'END:VEVENT',
       'END:VCALENDAR',
     ].filter(Boolean);
@@ -653,14 +761,34 @@
     const blob = new Blob([icsLines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
-    link.download = `${groom}-and-${bride}-Wedding.ics`;
+    link.download = filename;
     link.click();
     URL.revokeObjectURL(link.href);
-    showToast('Saved to calendar (.ics downloaded).');
+  }
+
+  $('copyNikahAddress')?.addEventListener('click', () => {
+    const full = `${cfg.nikahVenueName || "Bride's Residence"}, ${cfg.nikahVenueAddress || 'Razakula Ramalayam Road, Kapileswarapuram, Krishna Dist.'}`;
+    copyText(full, 'Nikah venue address copied!');
+  });
+
+  $('saveNikahCalendar')?.addEventListener('click', () => {
+    const groom = cfg.groom || 'Mohammad Jaffer Sadiq';
+    const bride = cfg.bride || 'Shaik Shameema';
+    const location = `${cfg.nikahVenueName || "Bride's Residence"}, ${cfg.nikahVenueAddress || 'Razakula Ramalayam Road, Kapileswarapuram, Krishna Dist.'}`;
+    downloadICS({
+      uid: 'jaffer-sadiq-shameema-nikah-20261213@invitation',
+      start: '20261213T123000',
+      end: '20261213T153000',
+      summary: `Insha Allah Nikah — ${groom} & ${bride}`,
+      description: `Insha Allah Nikah at ${cfg.nikahTime || '12:30 P.M.'}. Venue: ${location}. Maps: ${nikahMapUrl}`,
+      location,
+      filename: 'Jaffer-Sadiq-and-Shameema-Nikah.ics',
+    });
+    showToast('Nikah saved to calendar (.ics downloaded).');
   });
 
   /* ------------------------------------------------------------------------
-     Full-Screen Touch-Swipe Lightbox (All 6 Photos)
+     Full-Screen Touch-Swipe Lightbox (All 8 Couple Photos)
      ------------------------------------------------------------------------ */
   const galleryButtons = Array.from(document.querySelectorAll('.photo-tile'));
   const lightbox = $('lightbox');
@@ -675,7 +803,7 @@
     activeIdx = (index + galleryButtons.length) % galleryButtons.length;
     const tile = galleryButtons[activeIdx];
     lightboxImg.src = tile.dataset.full || '';
-    lightboxImg.alt = tile.dataset.caption || 'Wedding photograph';
+    lightboxImg.alt = tile.dataset.caption || 'Couple photograph';
     lightboxCap.textContent = tile.dataset.caption || '';
     if (lightboxCounter) {
       lightboxCounter.textContent = `${activeIdx + 1} / ${galleryButtons.length}`;
@@ -748,13 +876,14 @@
   const guestsField = $('guestsField');
   const formStatus = $('formStatus');
 
-  function syncGuestField() {
+  function syncAttendanceFields() {
     const selected = rsvpForm?.querySelector('input[name="attendance"]:checked')?.value;
-    guestsField?.classList.toggle('guests-disabled', selected === 'Regretfully declines');
+    const isDeclining = selected === 'Regretfully declines';
+    guestsField?.classList.toggle('guests-disabled', isDeclining);
   }
 
   rsvpForm?.querySelectorAll('input[name="attendance"]').forEach((radio) => {
-    radio.addEventListener('change', syncGuestField);
+    radio.addEventListener('change', syncAttendanceFields);
   });
 
   $('guestMinus')?.addEventListener('click', () => {
@@ -764,7 +893,7 @@
 
   $('guestPlus')?.addEventListener('click', () => {
     if (!guestCountInput) return;
-    guestCountInput.value = String(Math.min(6, Number(guestCountInput.value || 1) + 1));
+    guestCountInput.value = String(Math.min(10, Number(guestCountInput.value || 1) + 1));
   });
 
   rsvpForm?.addEventListener('submit', (e) => {
@@ -777,8 +906,8 @@
       return;
     }
 
-    const groom = cfg.groom || 'Rajesh';
-    const bride = cfg.bride || 'Suneela';
+    const groom = cfg.groom || 'Mohammad Jaffer Sadiq';
+    const bride = cfg.bride || 'Shaik Shameema';
     const attendance =
       rsvpForm.querySelector('input[name="attendance"]:checked')?.value || 'Joyfully accepts';
     const isAttending = attendance === 'Joyfully accepts';
@@ -786,19 +915,18 @@
     const message = $('guestMessage')?.value.trim() || '';
     const submittedAt = new Date().toLocaleString('en-IN', { timeZone: cfg.timezone || 'Asia/Kolkata' });
 
-    // Build clean direct WhatsApp RSVP message
     const lines = [
-      `💍 *Wedding RSVP — ${groom} & ${bride}*`,
-      `Date: Tuesday, 15 December 2026`,
+      `☪️ *Nikah RSVP — ${groom} & ${bride}*`,
+      `Date: Sunday, 13 December 2026 at 12:30 P.M.`,
       ``,
       `*Name:* ${name}`,
-      `*Response:* ${isAttending ? '✨ Joyfully Accepts' : 'Regretfully Declines'}`,
+      `*Response:* ${isAttending ? '✨ Joyfully Accepts (Insha Allah)' : 'Regretfully Declines'}`,
     ];
     if (isAttending) {
       lines.push(`*Guests:* ${guests}`);
     }
     if (message) {
-      lines.push(`*Wishes:* ${message}`);
+      lines.push(`*Duas & Wishes:* ${message}`);
     }
 
     const phone = String(cfg.rsvpWhatsappNumber || '').replace(/\D/g, '');
@@ -806,10 +934,15 @@
       (phone ? `https://wa.me/${phone}?text=` : 'https://wa.me/?text=') +
       encodeURIComponent(lines.join('\n'));
 
-    // Optional background mirror to Google Sheets if configured
     const rsvpEndpoint = (cfg.rsvpEndpoint || '').trim();
     if (rsvpEndpoint) {
-      const params = new URLSearchParams({ name, attendance, guests, message, submittedAt });
+      const params = new URLSearchParams({
+        name,
+        attendance,
+        guests,
+        message,
+        submittedAt,
+      });
       fetch(rsvpEndpoint, {
         method: 'POST',
         mode: 'no-cors',
@@ -819,9 +952,9 @@
     }
 
     try {
-      const existing = JSON.parse(localStorage.getItem('raj-suneela-rsvps') || '[]');
+      const existing = JSON.parse(localStorage.getItem('jaffer-shameema-rsvps') || '[]');
       existing.push({ name, attendance, guests, message, submittedAt });
-      localStorage.setItem('raj-suneela-rsvps', JSON.stringify(existing));
+      localStorage.setItem('jaffer-shameema-rsvps', JSON.stringify(existing));
     } catch {
       // Ignore storage restrictions
     }
@@ -836,21 +969,22 @@
     showToast('Opening WhatsApp with your RSVP…');
     rsvpForm.reset();
     if (guestCountInput) guestCountInput.value = '1';
-    syncGuestField();
+    syncAttendanceFields();
   });
 
   /* ------------------------------------------------------------------------
-     Footer WhatsApp Share (with GPS link) & Copy Link
+     Footer WhatsApp Share & Copy Link
      ------------------------------------------------------------------------ */
   $('shareButton')?.addEventListener('click', () => {
-    const groom = cfg.groom || 'Rajesh';
-    const bride = cfg.bride || 'Suneela';
+    const groom = cfg.groom || 'Mohammad Jaffer Sadiq';
+    const bride = cfg.bride || 'Shaik Shameema';
     const msg =
-      `With love and blessings, we joyfully invite you to celebrate the wedding of ${groom} & ${bride} on Tuesday, 15 December 2026.\n\n` +
-      `Muhurtham: ${cfg.muhurtham || '3:54 AM'}\n` +
-      `Wedding Ceremony: ${cfg.ceremony || '7:00 PM onwards'}\n` +
-      (mapUrl ? `Venue GPS Location: ${mapUrl}\n` : '') +
-      `\nOpen Invitation: ${window.location.href}`;
+      `Bismillah-ir-Rahman-ir-Rahim\n\n` +
+      `Mr. Mohammad Razak & Mrs. Mohammad Fathima solicit your gracious presence on the occasion of the Nikah of ${groom} with ${bride}.\n\n` +
+      `🌙 Insha Allah Nikah: ${cfg.nikahDateLabel || 'Sunday, 13 December 2026'} at ${cfg.nikahTime || '12:30 P.M.'}\n` +
+      `Venue: ${cfg.nikahVenueName || "Bride's Residence"}, ${cfg.nikahVenueAddress || 'Razakula Ramalayam Road, Kapileswarapuram, Krishna Dist.'}\n` +
+      (nikahMapUrl ? `Directions: ${nikahMapUrl}\n` : '') +
+      `\nOpen Digital Invitation: ${window.location.href}`;
     window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank', 'noopener');
   });
 

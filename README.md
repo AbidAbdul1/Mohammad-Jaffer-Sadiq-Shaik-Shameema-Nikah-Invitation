@@ -1,20 +1,17 @@
-# Rajesh & Suneela — Wedding Invitation
+# Mohammad Jaffer Sadiq & Shaik Shameema — Nikah Invitation
 
-A mobile-first static wedding invitation website.
+A mobile-first Royal Emerald Green & Antique Gold digital Nikah invitation website.
 
 ## Run locally
 Open `index.html` in a browser, or serve this folder with any static web server.
 
-## Before sharing publicly
-1. Open `config.js` and add the confirmed venue name and full address. This enables the Google Maps directions button.
-2. Replace the three gallery image URLs in `index.html` / `styles.css` with the couple's approved photos.
-3. Add a licensed traditional instrumental MP3 at `assets/traditional-instrumental.mp3` (or change `musicFile` in `config.js`). Music intentionally does not autoplay.
-4. Connect the RSVP form to a database or form endpoint. Current RSVP responses are stored only in the visitor's browser localStorage and are not sent to the couple.
-5. Check all details against the original invitation before publishing.
+## Invitation Details Included
+- **Hosts:** Mr. Mohammad Razak & Mrs. Mohammad Fathima
+- **Groom:** Barkhurdar Mohammad Jaffer Sadiq (Eldest Son)
+- **Bride:** Noor-E-Chashmi Shaik Shameema (Second D/o. Janab Shaik Meera Vali & Shaik Mubeena Begum, Kapileswarapuram, Pamidimukkala Mandal)
+- **Insha Allah Nikah:** Sunday, 13 December 2026, at 12:30 P.M. — Bride's Residence, Razakula Ramalayam Road, Kapileswarapuram, Krishna Dist.
 
-## Verified invitation details used
-- Tuesday, 15 December 2026
-- Muhurtham: 3:54 PM
-- Wedding ceremony: 7:00 PM onwards
-
-Venue and unreadable printed details are deliberately not guessed.
+## Optional Customization (`config.js`)
+1. `rsvpWhatsappNumber` is currently set to `'919014406686'` for direct WhatsApp RSVPs.
+2. Replace `nikahMapUrl` with an exact Google Maps pin link if you have shared coordinates.
+3. Replace `assets/wedding-song.mp3` with your preferred background nasheed/instrumental melody if desired.
